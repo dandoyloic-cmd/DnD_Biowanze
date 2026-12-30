@@ -3,10 +3,10 @@ import { S, save, remove, sorted } from './db.js';
 import { h, row, empty, icon, iconButton, sheet, closeSheet, go, toast, linkTerms, rich, paragraphs } from './ui.js';
 import { ABILITIES, mod, signed, parseStatblocks } from './statblock.js';
 import { fold } from './text.js';
+import { LORE_TYPES } from './claude.js';
 import { enlist } from './combat-view.js';
 
 const ABIL_LABELS = { str: 'FOR', dex: 'DEX', con: 'CON', int: 'INT', wis: 'SAG', cha: 'CHA' };
-const LORE_TYPES = ['Lieu', 'PNJ', 'Faction', 'Objet', 'Divinité', 'Histoire', 'Autre'];
 const today = () => {
   const d = new Date();
   return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);

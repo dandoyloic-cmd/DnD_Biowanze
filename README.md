@@ -6,6 +6,7 @@ Application web pour téléphone, pour mener des parties de D&D 5e (2014).
 - **Ennemis** : fiches extraites d'une page du PDF, collées ou saisies à la main.
 - **Combat** : initiative, points de vie, états, rounds.
 - **Univers**, **Joueurs**, **Journal** : notes liées entre elles par les noms.
+- **Depuis Claude** : une consigne à copier dans une conversation Claude, dont la réponse collée crée ou met à jour les fiches.
 - Recherche dans tout le contenu, y compris le texte des PDF.
 
 Les données (PDF compris) restent dans le navigateur de l'appareil et ne sont jamais envoyées ni

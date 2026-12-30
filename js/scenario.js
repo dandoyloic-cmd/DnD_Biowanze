@@ -1,7 +1,8 @@
 // Bibliothèque de PDF et lecteur (texte adapté au téléphone, ou page d'origine).
 import { S, get, put, del, save, remove, sorted } from './db.js';
 import { h, row, empty, icon, iconButton, sheet, closeSheet, toast, go, linkTerms, rich } from './ui.js';
-import { itemsToLines, bodySize, linesToBlocks } from './text.js';
+import { fold, itemsToLines, bodySize, linesToBlocks } from './text.js';
+import { textToDoc } from './claude.js';
 import { createWith, pasteSheet } from './fiches.js';
 
 let lib;
@@ -71,6 +72,22 @@ async function importPdf(file, progress) {
   }
 }
 
+// Texte venu de Claude : lu comme un PDF, mais sans fichier d'origine.
+export async function saveTextDoc(name, text) {
+  const known = [...S.docs.values()].find((d) => d.text && fold(d.name) === fold(name));
+  const { pages, outline } = textToDoc(text);
+  const old = known ?? { id: crypto.randomUUID(), page: 1, marks: [] };
+  const doc = {
+    ...old, name, text: true, mode: 'texte', scanned: false, body: 10, outline, count: pages.length,
+    page: Math.min(old.page, pages.length), marks: old.marks.filter((p) => p <= pages.length),
+  };
+  await put('pages', doc.id, pages);
+  pagesCache.set(doc.id, pages);
+  await save('docs', doc);
+  navigator.storage?.persist?.();
+  return doc.id;
+}
+
 export function libraryView(rerender) {
   const status = h('p', { class: 'hint', role: 'status' });
   const input = h('input', {
@@ -96,12 +113,13 @@ export function libraryView(rerender) {
   return {
     title: 'Scénario',
     body: [
-      h('div', { class: 'actions' }, input, h('label', { class: 'button primary', for: 'pdf-file' }, icon('plus'), 'Importer un PDF')),
+      h('div', { class: 'actions' }, input, h('label', { class: 'button primary', for: 'pdf-file' }, icon('plus'), 'Importer un PDF'),
+        h('a', { class: 'button', href: '#/claude' }, 'Depuis Claude')),
       status,
       h('div', { class: 'list' }, docs.map((d) => h('div', { class: 'with-button' },
         row(`#/scenario/${d.id}`, d.name, `Page ${d.page} sur ${d.count}`),
         iconButton('edit', `Gérer ${d.name}`, () => manage(d, rerender))))),
-      !docs.length && empty(h('p', null, 'Importe le PDF de ton scénario. Il reste sur ton téléphone et s’ouvre sans réseau.')),
+      !docs.length && empty(h('p', null, 'Importe le PDF de ton scénario, ou récupère ce que tu as écrit avec Claude. Tout reste sur ton téléphone et s’ouvre sans réseau.')),
     ],
   };
 }
@@ -186,7 +204,7 @@ export async function readerView(id, page, query, rerender) {
     const terms = query ? [{ text: query, mark: true }] : linkTerms();
     const blocks = linesToBlocks(lines, d.body);
     body = [h('article', { class: 'read' }, blocks.map((b) => h(b.head ? 'h2' : 'p', null, rich(b.text, terms)))),
-      !blocks.length && empty(h('p', null, 'Pas de texte sur cette page.'), h('button', { onclick: () => setMode('page') }, 'Voir la page'))];
+      !blocks.length && empty(h('p', null, 'Pas de texte sur cette page.'), !d.text && h('button', { onclick: () => setMode('page') }, 'Voir la page'))];
     if (query) after = () => document.querySelector('.read mark')?.scrollIntoView({ block: 'center' });
   }
   const setMode = async (m) => { d.mode = m; await save('docs', d); rerender(true); };
@@ -224,7 +242,7 @@ export async function readerView(id, page, query, rerender) {
     }, { 'aria-pressed': String(marked) }), iconButton('list', 'Sommaire et signets', contents)],
     body: [
       h('div', { class: 'reader-tools' },
-        h('div', { class: 'segmented' }, [['texte', 'Texte'], ['page', 'Page']].map(([m, label]) =>
+        d.text ? h('span') : h('div', { class: 'segmented' }, [['texte', 'Texte'], ['page', 'Page']].map(([m, label]) =>
           h('button', { 'aria-pressed': String(d.mode === m), onclick: () => setMode(m) }, label))),
         lines.length > 0 && h('button', { onpointerdown: remember, onclick: extract }, 'Extraire')),
       body,

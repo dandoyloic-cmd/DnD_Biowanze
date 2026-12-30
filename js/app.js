@@ -3,6 +3,7 @@ import { $, h, row, empty, icon, iconButton, closeSheet, toast, rich } from './u
 import { fold, snippet } from './text.js';
 import { KINDS, listView, detailView, editView } from './fiches.js';
 import { libraryView, readerView, pagesOf, forgetPages } from './scenario.js';
+import { claudeView } from './claude-view.js';
 import { combatView, loadCombat } from './combat-view.js';
 
 const TABS = [['scenario', 'Scénario'], ['ennemis', 'Ennemis'], ['combat', 'Combat'], ['univers', 'Univers'], ['joueurs', 'Joueurs'], ['journal', 'Journal']];
@@ -94,6 +95,7 @@ async function render(toTop = false) {
   let v;
   if (route === 'scenario') v = a ? await readerView(a, b, rest[0] && decodeURIComponent(rest[0]), render) : libraryView(render);
   else if (route === 'combat') v = combatView(render);
+  else if (route === 'claude') v = claudeView();
   else if (route === 'recherche') v = searchView();
   else if (route === 'reglages') v = settingsView();
   else if (KINDS[route]) v = !a ? listView(route) : a === 'nouveau' || b === 'modifier' ? editView(route, a) : detailView(route, a, render);

@@ -6,7 +6,7 @@ const FONTS = ['FoxitDingbats.pfb', 'FoxitFixed.pfb', 'FoxitFixedBold.pfb', 'Fox
   'FoxitSerifItalic.pfb', 'FoxitSymbol.pfb', 'LiberationSans-Bold.ttf', 'LiberationSans-BoldItalic.ttf',
   'LiberationSans-Italic.ttf', 'LiberationSans-Regular.ttf'];
 const FILES = ['./', 'style.css', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
-  ...['app', 'combat', 'combat-view', 'db', 'fiches', 'scenario', 'statblock', 'text', 'ui'].map((f) => `js/${f}.js`),
+  ...['app', 'claude', 'claude-view', 'combat', 'combat-view', 'db', 'fiches', 'scenario', 'statblock', 'text', 'ui'].map((f) => `js/${f}.js`),
   'vendor/pdfjs/pdf.min.mjs', 'vendor/pdfjs/pdf.worker.min.mjs',
   ...FONTS.map((f) => `vendor/pdfjs/standard_fonts/${f}`)];
 

@@ -61,6 +61,7 @@ test('liens : accents, pluriel, nom le plus long, mots entiers, majuscule', () =
   const links = (t) => segments(t, terms).filter((s) => s.href).map((s) => [s.text, s.href]);
   assert.deepEqual(links('Trois gobelins et le gobelin roi. Rose voit une rose.'), [['gobelins', 'g'], ['gobelin roi', 'r'], ['Rose', 'x']]);
   assert.deepEqual(links('gobelinoïde'), []);
+  assert.deepEqual(links('deux gobelins rois'), [['gobelins rois', 'r']]);
   assert.equal(segments('Trois gobelins.', terms).map((s) => s.text).join(''), 'Trois gobelins.');
 });
 

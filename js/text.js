@@ -26,7 +26,12 @@ export function segments(text, terms) {
   }
   if (!byKey.size) return [{ text }];
   const keys = [...byKey.keys()].sort((a, b) => b.length - a.length);
-  const re = new RegExp(keys.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g');
+  // Chaque mot du nom peut être au pluriel : « ombres du moulin » pour « Ombre du moulin ».
+  const patterns = keys.map((k) => {
+    const safe = k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return byKey.get(k).mark ? safe : safe.replace(/ /g, '[sx]? ');
+  });
+  const re = new RegExp(patterns.map((p) => `(${p})`).join('|'), 'g');
   const folded = fold(text);
   const out = [];
   let pos = 0;
@@ -34,7 +39,7 @@ export function segments(text, terms) {
   while ((m = re.exec(folded))) {
     const start = m.index;
     let end = start + m[0].length;
-    const term = byKey.get(m[0]);
+    const term = byKey.get(keys[m.findIndex((g, i) => i > 0 && g !== undefined) - 1]);
     if (!term.mark) {
       if (/[sx]/.test(folded[end] ?? '') && !isWord(folded[end + 1])) end++;
       if (isWord(folded[start - 1]) || isWord(folded[end]) || (!term.anyCase && !isUpper(text[start]))) {
