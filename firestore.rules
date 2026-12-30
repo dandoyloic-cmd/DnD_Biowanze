@@ -1,0 +1,43 @@
+rules_version = '2';
+// À coller dans la console Firebase : Firestore Database > Règles > Publier.
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signedIn() { return request.auth != null; }
+    function isOwner() { return signedIn() && request.auth.uid == 'xhI4id5iCXTuHAdfwVQsM40ScGT2'; }
+    function hasRole(r) { return signedIn() && get(/databases/$(db)/documents/roles/$(request.auth.uid)).data.role == r; }
+    function isGm() { return isOwner() || hasRole('mj'); }
+    function isMember() { return isGm() || hasRole('joueur'); }
+
+    // Seul le compte principal distribue les accès.
+    match /roles/{uid} {
+      allow read: if isOwner() || (signedIn() && request.auth.uid == uid);
+      allow write: if isOwner();
+    }
+    match /requests/{uid} {
+      allow read, delete: if isOwner() || (signedIn() && request.auth.uid == uid);
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 60;
+    }
+
+    // Réservé au MJ.
+    match /monsters/{id} { allow read, write: if isGm(); }
+    match /lore/{id} { allow read, write: if isGm(); }
+    match /sessions/{id} { allow read, write: if isGm(); }
+    match /scenario/{id} { allow read, write: if isGm(); }
+    match /characters_gm/{id} { allow read, write: if isGm(); }
+
+    // Copies de ce que le MJ a choisi de montrer.
+    match /public_lore/{id} { allow read: if isMember(); allow write: if isGm(); }
+    match /public_sessions/{id} { allow read: if isMember(); allow write: if isGm(); }
+
+    // Chaque joueur lit et modifie son personnage, sans pouvoir le céder ni le supprimer.
+    match /characters/{id} {
+      allow read: if isGm() || (hasRole('joueur') && resource.data.owner == request.auth.uid);
+      allow create, delete: if isGm();
+      allow update: if isGm() || (hasRole('joueur') && resource.data.owner == request.auth.uid
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['owner', 'id']));
+    }
+  }
+}

@@ -16,7 +16,7 @@ export const BLOCKS = {
   univers: { route: 'univers', label: 'Univers', keys: { nom: 'name', categorie: 'type', description: 'text', secrets: 'secret' } },
   joueur: {
     route: 'joueurs', label: 'Personnage',
-    keys: { nom: 'name', joueur: 'player', classe: 'class', ca: 'ac', pv: 'hp', perception_passive: 'passive', initiative: 'init', background: 'background', objectifs: 'goals', secrets: 'secret', notes: 'notes' },
+    keys: { nom: 'name', joueur: 'player', classe: 'class', niveau: 'level', ...ABIL, ca: 'ac', pv: 'hp', perception_passive: 'passive', initiative: 'init', background: 'background', objectifs: 'goals', capacites: 'features', equipement: 'equipment', secrets: 'secret', notes: 'notes' },
   },
   seance: { route: 'journal', label: 'Séance', keys: { nom: 'name', date: 'date', a_preparer: 'prep', notes: 'notes', resume: 'summary' } },
 };
@@ -93,7 +93,7 @@ Règles :
 - SCENARIO : le texte complet, sans le résumer. Commence chaque scène par un titre « ## ». N'utilise pas de bloc de code à l'intérieur.
 - ENNEMI : ca « 15 (armure de cuir) », pv « 7 (2d6) », fp « 1/4 » ; for, dex, con, int, sag, cha : le score seul, par exemple 14. Une capacité ou action par ligne : « Cimeterre. Attaque au corps à corps… ».
 - UNIVERS : categorie est l'une de ces valeurs : ${LORE_TYPES.join(', ')}.
-- JOUEUR : ca, pv, perception_passive et initiative sont des nombres seuls.
+- JOUEUR : niveau, for, dex, con, int, sag, cha, ca, pv, perception_passive et initiative sont des nombres seuls.
 - SEANCE : date au format AAAA-MM-JJ.
 - Garde toujours le même nom pour le même élément : mon application met alors sa fiche à jour.
 - Si tout ne tient pas dans une réponse, arrête-toi à la fin d'un bloc @@ et continue quand je te le demande.`;

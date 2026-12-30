@@ -2,6 +2,7 @@ import { S, get, put, sorted } from './db.js';
 import { h, empty, icon, sheet, closeSheet, toast, go } from './ui.js';
 import { newCombat, addCombatants, step, removeCombatant, damage, heal, sortCombat, isOut, CONDITIONS } from './combat.js';
 import { mod } from './statblock.js';
+import { initiative } from './character.js';
 import { monsterSheet } from './fiches.js';
 
 let c = newCombat();
@@ -37,7 +38,7 @@ function addPlayers() {
   const missing = sorted('players').filter((p) => !c.list.some((x) => x.ref === p.id));
   for (const p of missing) {
     const hp = num(p.hp);
-    addCombatants(c, { name: p.name || 'Sans nom', kind: 'pj', ref: p.id, dex: num(p.init) ?? 0, hp, max: hp, ac: p.ac ?? '' });
+    addCombatants(c, { name: p.name || 'Sans nom', kind: 'pj', ref: p.id, dex: initiative(p) ?? 0, hp: num(p.hpNow) ?? hp, max: hp, ac: p.ac ?? '' });
   }
   commit();
 }

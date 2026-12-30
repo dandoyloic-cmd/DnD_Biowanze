@@ -19,6 +19,11 @@ const openPdf = async (data) => (await pdfjs()).getDocument({
 
 const pagesCache = new Map();
 export async function pagesOf(id) {
+  const d = S.docs.get(id);
+  if (d?.source !== undefined) {
+    if (pagesCache.get(id)?.source !== d.source) pagesCache.set(id, Object.assign(textToDoc(d.source).pages, { source: d.source }));
+    return pagesCache.get(id);
+  }
   if (!pagesCache.has(id)) pagesCache.set(id, (await get('pages', id)) ?? []);
   return pagesCache.get(id);
 }
@@ -74,15 +79,14 @@ async function importPdf(file, progress) {
 
 // Texte venu de Claude : lu comme un PDF, mais sans fichier d'origine.
 export async function saveTextDoc(name, text) {
+  if (new Blob([text]).size > 900000) throw new Error('ce texte est trop long, découpe-le en plusieurs parties.');
   const known = [...S.docs.values()].find((d) => d.text && fold(d.name) === fold(name));
   const { pages, outline } = textToDoc(text);
   const old = known ?? { id: crypto.randomUUID(), page: 1, marks: [] };
   const doc = {
-    ...old, name, text: true, mode: 'texte', scanned: false, body: 10, outline, count: pages.length,
+    ...old, name, source: text, text: true, mode: 'texte', scanned: false, body: 10, outline, count: pages.length,
     page: Math.min(old.page, pages.length), marks: old.marks.filter((p) => p <= pages.length),
   };
-  await put('pages', doc.id, pages);
-  pagesCache.set(doc.id, pages);
   await save('docs', doc);
   navigator.storage?.persist?.();
   return doc.id;

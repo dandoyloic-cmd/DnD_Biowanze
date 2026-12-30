@@ -9,8 +9,15 @@ Application web pour téléphone, pour mener des parties de D&D 5e (2014).
 - **Depuis Claude** : une consigne à copier dans une conversation Claude, dont la réponse collée crée ou met à jour les fiches.
 - Recherche dans tout le contenu, y compris le texte des PDF.
 
-Les données (PDF compris) restent dans le navigateur de l'appareil et ne sont jamais envoyées ni
-ajoutées à ce dépôt. La sauvegarde se fait depuis les réglages de l'app.
+Sans compte, les données restent dans le navigateur. Avec un compte, les fiches sont synchronisées avec
+Firebase et chaque joueur accède à son personnage, à ses sorts et à ce que le MJ a choisi de montrer.
+Les PDF et le combat en cours restent toujours sur l'appareil. Rien de tout cela n'est ajouté à ce dépôt.
+
+## Accès aux données
+
+`firestore.rules` décide qui lit et écrit quoi. **Toute modification doit être recopiée dans la console
+Firebase** (Firestore Database > Règles) : la publication du site ne le fait pas.
+Les champs secrets sont dans des documents séparés, voir `js/model.js`.
 
 ## Développement
 
@@ -21,6 +28,15 @@ npm start   # http://localhost:8000
 npm test
 ```
 
+Tests des règles, avec l'émulateur Firebase (Java requis) :
+
+```bash
+npm install --no-save firebase @firebase/rules-unit-testing firebase-tools
+npx firebase emulators:start --only auth,firestore --project ecran-du-mj
+node --test test-rules/rules.mjs
+```
+
 Tout nouveau fichier doit être ajouté à la liste `FILES` de `sw.js` pour fonctionner hors ligne.
 
-pdf.js 4.10.38 (licence Apache 2.0) est inclus dans `vendor/pdfjs`.
+pdf.js 4.10.38 (licence Apache 2.0) est inclus dans `vendor/pdfjs`, et le SDK Firebase 12.19.0 (Apache 2.0)
+dans `vendor/firebase`, où seule l'adresse d'import de `firebase-app.js` a été changée.

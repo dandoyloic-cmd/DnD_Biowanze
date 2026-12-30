@@ -24,14 +24,22 @@ export const get = (name, key) => done(store(name).get(key));
 export const put = (name, key, value) => done(store(name, 'readwrite').put(value, key));
 export const del = (name, key) => done(store(name, 'readwrite').delete(key));
 
-export function save(name, rec) {
+// Une fois connecté, les fiches partent en ligne (cloud.js) au lieu d'IndexedDB.
+let remote = null;
+export const setRemote = (r) => { remote = r; };
+export const localAll = (name) => done(store(name).getAll());
+
+export async function save(name, rec) {
   S[name].set(rec.id, rec);
-  return put(name, rec.id, rec);
+  if (remote?.handles(name, rec)) remote.save(name, rec);
+  else await put(name, rec.id, rec);
 }
 
 export async function remove(name, id) {
+  const rec = S[name].get(id);
   S[name].delete(id);
-  await del(name, id);
+  if (remote?.handles(name, rec)) remote.remove(name, id);
+  else await del(name, id);
 }
 
 export const sorted = (name) => [...S[name].values()]

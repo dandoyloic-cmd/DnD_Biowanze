@@ -4,9 +4,11 @@ import { h, row, empty, icon, iconButton, sheet, closeSheet, go, toast, linkTerm
 import { ABILITIES, mod, signed, parseStatblocks } from './statblock.js';
 import { fold } from './text.js';
 import { LORE_TYPES } from './claude.js';
+import { ABIL_LABELS, characterView } from './character.js';
+import { GM_KEYS } from './model.js';
+import { session, isPlayer } from './cloud.js';
 import { enlist } from './combat-view.js';
 
-const ABIL_LABELS = { str: 'FOR', dex: 'DEX', con: 'CON', int: 'INT', wis: 'SAG', cha: 'CHA' };
 const today = () => {
   const d = new Date();
   return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
@@ -35,7 +37,8 @@ export const KINDS = {
   univers: {
     store: 'lore', title: 'Univers', one: 'Univers', add: 'Nouvelle entrée',
     hint: 'Lieux, PNJ, factions, objets… Leurs noms deviennent des liens dans le scénario et les notes.',
-    sub: (l) => l.type,
+    sub: (l) => [l.type, l.public && 'révélé'].filter(Boolean).join(' · '),
+    share: 'Les joueurs voient le nom, la catégorie et la description, jamais les secrets.',
     fields: [['name', 'Nom'], ['type', 'Catégorie', LORE_TYPES], ['text', 'Description', 'area'], ['secret', 'Secrets (MJ)', 'area']],
     init: () => ({ type: 'Lieu' }),
     view: (l, t) => [h('p', { class: 'sub' }, l.type), paragraphs(l.text, t), section('Secrets', paragraphs(l.secret, t))],
@@ -45,23 +48,23 @@ export const KINDS = {
     hint: 'Un personnage par joueur : background, secrets, et les chiffres utiles en combat.',
     sub: (p) => [p.player, p.class].filter(Boolean).join(' · '),
     fields: [
-      ['name', 'Nom du personnage'], ['player', 'Joueur ou joueuse'], ['class', 'Race, classe et niveau'],
-      ['ac', 'Classe d’armure', 'number'], ['hp', 'PV maximum', 'number'], ['passive', 'Perception passive', 'number'], ['init', 'Bonus d’initiative', 'number'],
+      ['name', 'Nom du personnage'], ['player', 'Joueur ou joueuse'], ['class', 'Race et classe'], ['level', 'Niveau', 'number'],
+      ['ac', 'Classe d’armure', 'number'], ['hp', 'PV maximum', 'number'], ['speed', 'Vitesse'],
+      ...ABILITIES.map((a) => [a, ABIL_LABELS[a], 'number']),
+      ['init', 'Initiative (si différente de DEX)', 'number'], ['passive', 'Perception passive (si différente)', 'number'],
+      ['spellAbility', 'Caractéristique d’incantation', ['', 'INT', 'SAG', 'CHA']],
+      ['features', 'Capacités de classe et de race', 'area'], ['equipment', 'Équipement', 'area'],
       ['background', 'Background', 'area'], ['goals', 'Objectifs et liens', 'area'],
-      ['secret', 'Secrets (MJ)', 'area'], ['notes', 'Notes', 'area'],
+      ['journal', 'Notes du joueur', 'area'], ['secret', 'Secrets (MJ)', 'area'], ['notes', 'Notes du MJ', 'area'],
     ],
-    view: (p, t) => [
-      h('p', { class: 'sub' }, [p.player, p.class].filter(Boolean).join(' · ')),
-      stats([['CA', p.ac], ['PV', p.hp], ['Perc. passive', p.passive], ['Init.', p.init === undefined || p.init === '' ? '' : signed(Number(p.init))]]),
-      section('Background', paragraphs(p.background, t)), section('Objectifs et liens', paragraphs(p.goals, t)),
-      section('Secrets', paragraphs(p.secret, t)), section('Notes', paragraphs(p.notes, t)),
-    ],
+    view: characterView,
   },
   journal: {
     store: 'sessions', title: 'Journal', one: 'Séance', add: 'Nouvelle séance',
     hint: 'Une page par séance : ce que tu prépares, tes notes en jeu et le résumé.',
     list: () => [...S.sessions.values()].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '')),
-    sub: (s) => frDate(s.date),
+    sub: (s) => [frDate(s.date), s.public && 'résumé publié'].filter(Boolean).join(' · '),
+    share: 'Les joueurs voient le titre, la date et le résumé, jamais la préparation ni les notes.',
     fields: [['name', 'Titre'], ['date', 'Date', 'date'], ['prep', 'À préparer', 'area'], ['notes', 'Notes en jeu', 'area'], ['summary', 'Résumé', 'area']],
     init: () => ({ name: `Séance ${S.sessions.size + 1}`, date: today() }),
     view: (s, t) => [
@@ -111,6 +114,9 @@ function quickNote(s, rerender) {
 
 export const monsterSheet = (m) => sheet(m.name, h('div', { class: 'fiche' }, monsterView(m, [])));
 
+// Ce que voit un joueur : ses propres personnages en écriture, le reste en lecture.
+const canEdit = (route) => !isPlayer() || route === 'joueurs';
+
 export function listView(route) {
   const k = KINDS[route];
   const all = k.list?.() ?? sorted(k.store);
@@ -137,12 +143,17 @@ export function listView(route) {
   return {
     title: k.title,
     body: [
-      h('div', { class: 'actions' },
+      !isPlayer() && h('div', { class: 'actions' },
         h('a', { class: 'button primary', href: `#/${route}/nouveau` }, icon('plus'), k.add),
         route === 'ennemis' && h('button', { onclick: () => pasteSheet('') }, 'Coller une fiche')),
-      all.length > 7 && input, chips, box, !all.length && empty(h('p', null, k.hint)),
+      all.length > 7 && input, chips, box, !all.length && empty(h('p', null, isPlayer() ? (route === 'joueurs' ? 'Ton MJ n’a pas encore lié de personnage à ton accès.' : 'Ton MJ n’a encore rien partagé ici.') : k.hint)),
     ],
   };
+}
+
+function shareBox(k, r, rerender) {
+  return h('section', { class: 'share' }, h('p', { class: 'hint' }, r.public ? k.share : `Caché aux joueurs. Si tu l’affiches : ${k.share[0].toLowerCase()}${k.share.slice(1)}`),
+    h('button', { onclick: async () => { r.public = !r.public; await save(k.store, r); rerender(); } }, icon('eye'), r.public ? 'Cacher aux joueurs' : 'Montrer aux joueurs'));
 }
 
 export function detailView(route, id, rerender) {
@@ -150,11 +161,12 @@ export function detailView(route, id, rerender) {
   const r = S[k.store].get(id);
   if (!r) return null;
   return {
-    title: k.one, back: `#/${route}`,
-    tools: [iconButton('edit', 'Modifier', () => go(`#/${route}/${id}/modifier`))],
+    title: k.one, back: isPlayer() && route === 'joueurs' && S.players.size === 1 ? null : `#/${route}`,
+    tools: canEdit(route) && [iconButton('edit', 'Modifier', () => go(`#/${route}/${id}/modifier`))],
     body: [
-      h('article', { class: 'fiche' }, h('h1', null, r.name || 'Sans nom'), k.view(r, linkTerms(id))),
-      k.extra?.(r, rerender),
+      h('article', { class: 'fiche' }, h('h1', null, r.name || 'Sans nom'), k.view(r, linkTerms(id), rerender)),
+      k.share && session.role === 'mj' && shareBox(k, r, rerender),
+      !isPlayer() && k.extra?.(r, rerender),
       route === 'ennemis' && h('div', { class: 'actions' }, h('button', { class: 'primary', onclick: () => enlist(r) }, icon('combat'), 'Ajouter au combat')),
     ],
   };
@@ -171,6 +183,7 @@ export function createWith(route, values) {
 // Chaque frappe est enregistrée : quitter l'écran ne perd rien.
 export function editView(route, id) {
   const k = KINDS[route];
+  if (!canEdit(route) || (isPlayer() && id === 'nouveau')) return null;
   const isNew = id === 'nouveau';
   const prefilled = isNew && Object.keys(draft).length > 0;
   const r = isNew ? { id: crypto.randomUUID(), ...k.init?.(), ...draft } : S[k.store].get(id);
@@ -184,7 +197,7 @@ export function editView(route, id) {
   };
   const field = ([key, label, type]) => {
     const props = { value: r[key] ?? '', oninput: (e) => { r[key] = e.target.value; persist(); } };
-    const input = Array.isArray(type) ? h('select', { oninput: props.oninput }, type.map((o) => h('option', { selected: o === r[key] }, o)))
+    const input = Array.isArray(type) ? h('select', { oninput: props.oninput }, type.map((o) => h('option', { selected: o === (r[key] ?? '') }, o)))
       : type === 'area' ? h('textarea', { rows: 4, ...props })
         : h('input', { type: type === 'date' ? 'date' : 'text', inputmode: type === 'number' && key !== 'init' ? 'numeric' : null, autocomplete: 'off', ...props });
     return h('label', { class: type === 'area' || key === 'name' || key === 'type' || key === 'class' ? 'wide' : ABILITIES.includes(key) ? 'third' : null }, h('span', null, label), input);
@@ -198,9 +211,9 @@ export function editView(route, id) {
     title: isNew ? k.add : `Modifier`, back: isNew ? `#/${route}` : `#/${route}/${id}`,
     tools: [h('button', { class: 'primary', onclick: finish }, 'Terminé')],
     body: [
-      h('div', { class: 'form' }, k.fields.map(field)),
+      h('div', { class: 'form' }, k.fields.filter(([key]) => !isPlayer() || !GM_KEYS.includes(key)).map(field)),
       h('p', { class: 'hint' }, 'Enregistré automatiquement.'),
-      !isNew && h('button', {
+      !isNew && !isPlayer() && h('button', {
         class: 'danger',
         onclick: async () => {
           if (!confirm(`Supprimer « ${r.name || 'Sans nom'} » ?`)) return;
