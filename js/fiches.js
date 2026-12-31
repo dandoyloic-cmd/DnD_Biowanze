@@ -62,7 +62,7 @@ export const KINDS = {
   journal: {
     store: 'sessions', title: 'Journal', one: 'Séance', add: 'Nouvelle séance',
     hint: 'Une page par séance : ce que tu prépares, tes notes en jeu et le résumé.',
-    list: () => [...S.sessions.values()].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '')),
+    list: () => [...S.sessions.values()].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '') || (b.name ?? '').localeCompare(a.name ?? '', 'fr', { numeric: true })),
     sub: (s) => [frDate(s.date), s.public && 'résumé publié'].filter(Boolean).join(' · '),
     share: 'Les joueurs voient le titre, la date et le résumé, jamais la préparation ni les notes.',
     fields: [['name', 'Titre'], ['date', 'Date', 'date'], ['prep', 'À préparer', 'area'], ['notes', 'Notes en jeu', 'area'], ['summary', 'Résumé', 'area']],
