@@ -2,6 +2,7 @@
 import { S, save } from './db.js';
 import { h, icon, sheet, closeSheet, toast, paragraphs, empty } from './ui.js';
 import { ABILITIES, mod, signed } from './statblock.js';
+import { loadSpells, pickSpell, spellLink } from './spells.js';
 
 export const ABIL_LABELS = { str: 'FOR', dex: 'DEX', con: 'CON', int: 'INT', wis: 'SAG', cha: 'CHA' };
 export const SKILLS = [
@@ -116,7 +117,7 @@ export function spellsView(id, rerender) {
 
   const spellRow = (s) => h('details', { class: 'spell' },
     h('summary', null, h('b', null, s.name), s.level > 0 && !s.prepared && h('small', null, 'non préparé')),
-    s.text ? paragraphs(s.text, []) : h('p', { class: 'hint' }, 'Pas de description.'),
+    s.text ? paragraphs(s.text, []) : s.url ? spellLink(s.url) : h('p', { class: 'hint' }, 'Pas de description.'),
     h('div', { class: 'actions' },
       s.level > 0 && h('button', { onclick: () => { p.spells = p.spells.map((x) => (x.id === s.id ? { ...x, prepared: !x.prepared } : x)); update(); } }, s.prepared ? 'Ne plus préparer' : 'Préparer'),
       h('button', { onclick: () => spellForm(p, s, update) }, 'Modifier')));
@@ -136,6 +137,18 @@ export function spellsView(id, rerender) {
       },
     }, 'Enregistrer')));
   };
+  const choose = async () => {
+    let all;
+    try { all = await loadSpells(); } catch { toast('La liste de sorts n’est pas encore sur cet appareil : réessaie avec du réseau.'); return; }
+    pickSpell(all, {
+      charClass: p.class,
+      has: (name) => (p.spells ?? []).some((x) => x.name === name),
+      add: (x) => {
+        p.spells = [...(p.spells ?? []), { id: crypto.randomUUID(), name: x.n, level: x.l, prepared: true, text: x.t ?? '', ...(x.u && { url: x.u }) }];
+        update();
+      },
+    });
+  };
   const rest = () => {
     if (!confirm('Repos long : récupérer tous les PV et emplacements de sorts ?')) return;
     p.slots = Object.fromEntries(Object.entries(slots).map(([n, s]) => [n, { ...s, used: 0 }]));
@@ -148,7 +161,8 @@ export function spellsView(id, rerender) {
     title: `Sorts de ${p.name || 'Sans nom'}`, back: id ? `#/joueurs/${p.id}` : null,
     body: [
       cast && h('dl', { class: 'stats' }, stat('DD de sauvegarde', 8 + proficiency(p) + abil(p, cast)), stat('Attaque de sort', signed(proficiency(p) + abil(p, cast)))),
-      h('div', { class: 'actions' }, h('button', { class: 'primary', onclick: () => spellForm(p, null, update) }, icon('plus'), 'Sort'),
+      h('div', { class: 'actions' }, h('button', { class: 'primary', onclick: choose }, icon('plus'), 'Sort'),
+        h('button', { onclick: () => spellForm(p, null, update) }, 'Sort perso'),
         h('button', { onclick: slotSheet }, 'Emplacements'), h('button', { onclick: rest }, 'Repos long')),
       levels.map((n) => h('section', null, h('div', { class: 'head-line' }, h('h2', null, LEVEL(n)), n > 0 && slotRow(n)), spells.filter((s) => s.level === n).map(spellRow))),
       !levels.length && empty(h('p', null, 'Ajoute les sorts connus et le nombre d’emplacements par niveau.')),
